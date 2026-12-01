@@ -21,6 +21,7 @@ Short answer: mostly yes for a hackathon demo, with limits.
 | `API_KEY_HASH_PEPPER` | You generate it | Yes | Optional stable pepper for account API key lookup hashes. Keep stable once configured. |
 | `AI_GATEWAY_API_KEY` | Vercel AI Gateway | Free monthly credits, then paid usage | Vercel lists a free monthly AI Gateway credit tier. |
 | `VERCEL_AI_GATEWAY_API_KEY` | Vercel AI Gateway | Same as above | This repo accepts either key name. |
+| `PANDEV_API_KEY` / `PANDEV_API_BASE` | PanDev free AI router (`https://llmrouter.boyemma.com/v1`) | Free tier | Optional server-side last-resort text-only fallback for claim extraction when primary AI Gateway / `MODEL_PROVIDER_KEY` / BYOK are unavailable. Never used for tool-calling loops or image/vision inputs. |
 | `SERPAPI_API_KEY` | SerpApi | Free trial / paid quota | Best live web, news, jobs, and maps evidence. |
 | `GOOGLE_SAFE_BROWSING_API_KEY` | Google Safe Browsing | No-cost quota | Optional known phishing, malware, and social-engineering URL checks. |
 | `OPENCORPORATES_API_KEY` | OpenCorporates | Plan/quota dependent | Optional company registry evidence. |

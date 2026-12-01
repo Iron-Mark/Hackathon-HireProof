@@ -27,7 +27,12 @@ import {
 import { runEvidenceBroker } from '@/lib/evidence-broker'
 import { checkRateLimit } from '@/lib/rate-limit'
 import { createPublicReportId, saveReport } from '@/lib/db'
-import { getHireProofModel, hasHireProofModelProvider } from '@/lib/ai-model'
+import {
+  extractClaimsWithPanDevFallback,
+  getHireProofModel,
+  hasHireProofModelProvider,
+  hasPanDevTextFallback,
+} from '@/lib/ai-model'
 import { recoverObviousClaims, extractClaimsFromText } from '@/lib/claim-extraction.mjs'
 import { buildAuditReportV2 } from '@/lib/intelligence-v2'
 import {
@@ -45,10 +50,19 @@ import { getTrustedInternalBaseUrl } from '@/lib/trusted-base-url'
 export const runtime = 'nodejs'
 const UI_AUDIT_PAYLOAD_LIMIT_BYTES = 5 * 1024 * 1024
 
-async function extractClaims(input: AuditRequest, options: { useModel?: boolean } = {}): Promise<ExtractedClaims> {
+async function extractClaims(
+  input: AuditRequest,
+  options: { useModel?: boolean; allowPanDevFallback?: boolean } = {},
+): Promise<ExtractedClaims> {
   const text = input.text
 
   if (options.useModel === false || !hasHireProofModelProvider()) {
+    if (options.allowPanDevFallback && !input.image) {
+      const fallbackClaims = await extractClaimsWithPanDevFallback(input, {
+        allowPlatformFallback: true,
+      })
+      if (fallbackClaims) return fallbackClaims
+    }
     return extractClaimsFromText(input)
   }
 
@@ -88,14 +102,14 @@ async function extractClaims(input: AuditRequest, options: { useModel?: boolean 
     return recoverObviousClaims(input, object as ExtractedClaims)
   } catch (err) {
     console.error('[AI SDK Error]', err)
-    return recoverObviousClaims(input, {
-      company: 'Unknown / Not Verifiable',
-      role: 'Unspecified role',
-      salary: 'Not specified',
-      location: input.location || 'Not specified',
-      contactMethod: 'Not specified',
-      applicationPath: 'Not specified',
-    })
+    if (options.allowPanDevFallback && !input.image) {
+      const fallbackClaims = await extractClaimsWithPanDevFallback(input, {
+        allowPlatformFallback: true,
+        primaryFailed: true,
+      })
+      if (fallbackClaims) return fallbackClaims
+    }
+    return extractClaimsFromText(input)
   }
 }
 
@@ -232,15 +246,26 @@ export async function POST(request: Request) {
       {
         const demoMode = validated.mode === 'demo'
         let modelAllowed = publicLiveEnabled && !demoMode && hasHireProofModelProvider()
+        let panDevFallbackAllowed = publicLiveEnabled && !demoMode && !validated.image && hasPanDevTextFallback()
         if (modelAllowed) {
           const modelGuard = await checkProviderCostGuard('model')
           modelAllowed = modelGuard.allowed
+          if (!modelGuard.allowed) {
+            panDevFallbackAllowed = false
+            sendEvent('log', { message: modelGuard.status.message || 'Daily model platform provider limit reached. Falling back to deterministic extraction.', phase: 'guardrail', status: 'blocked', label: 'Model cost guard' })
+          }
+        } else if (panDevFallbackAllowed) {
+          const modelGuard = await checkProviderCostGuard('model')
+          panDevFallbackAllowed = modelGuard.allowed
           if (!modelGuard.allowed) {
             sendEvent('log', { message: modelGuard.status.message || 'Daily model platform provider limit reached. Falling back to deterministic extraction.', phase: 'guardrail', status: 'blocked', label: 'Model cost guard' })
           }
         }
 
-        const extractedClaims = await extractClaims(validated, { useModel: modelAllowed })
+        const extractedClaims = await extractClaims(validated, {
+          useModel: modelAllowed,
+          allowPanDevFallback: panDevFallbackAllowed,
+        })
         const hasCompany = !extractedClaims.company.toLowerCase().includes('unknown')
         let evidence: EvidenceItem[] = []
         sendEvent('log', { message: `Claims extracted for ${extractedClaims.company || 'unknown company'} and ${extractedClaims.role || 'unknown role'}.`, phase: 'extract', status: 'complete', label: 'Claim extraction' })
