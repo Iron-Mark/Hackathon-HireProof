@@ -1,6 +1,9 @@
 name: Cursor Integration
 
 on:
+  push:
+    branches:
+      - dev
   pull_request:
 
 permissions:
