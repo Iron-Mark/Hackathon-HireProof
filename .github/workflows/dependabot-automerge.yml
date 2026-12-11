@@ -42,13 +42,18 @@ jobs:
         run: |
           set -euo pipefail
           dependency_count="$(jq 'length' <<<"${UPDATED_DEPENDENCIES_JSON}")"
-          all_patch="$(jq -r 'length > 0 and all(.[]; .updateType == "version-update:semver-patch")' <<<"${UPDATED_DEPENDENCIES_JSON}")"
+          all_allowed_patches="$(jq -r '
+            type == "array" and length > 0 and all(.[];
+              (.packageEcosystem == "npm_and_yarn" or .packageEcosystem == "github_actions")
+              and .updateType == "version-update:semver-patch"
+            )
+          ' <<<"${UPDATED_DEPENDENCIES_JSON}")"
           eligible=false
-          if [[ "${all_patch}" == "true" && "${UPDATE_TYPE}" == "version-update:semver-patch" ]]; then
+          if [[ "${all_allowed_patches}" == "true" && "${UPDATE_TYPE}" == "version-update:semver-patch" ]]; then
             eligible=true
           fi
           echo "eligible=${eligible}" >> "${GITHUB_OUTPUT}"
-          echo "Dependencies: ${dependency_count}; all patch: ${all_patch}; update type: ${UPDATE_TYPE}; eligible: ${eligible}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "Dependencies: ${dependency_count}; approved ecosystems and patches only: ${all_allowed_patches}; update type: ${UPDATE_TYPE}; eligible: ${eligible}" >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Enable squash auto-merge
         if: steps.policy.outputs.eligible == 'true'
