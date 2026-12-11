@@ -12,6 +12,8 @@ Do not open feature branches directly into `main`. The required `branch-flow-gua
 
 Dependabot security updates are the narrow exception. GitHub always opens those pull requests against the repository's default branch, even though regular Dependabot version updates target `dev`. The guard therefore allows a `dependabot/*` source branch into `main` only when the pull request author is `dependabot[bot]`; every normal required check still has to pass. Checking the PR author rather than the event actor keeps maintainer-triggered rebases valid without allowing a human-authored branch to spoof the exception.
 
+Dependabot checks the root Dockerfile on Mondays and can open one Docker version-update PR at a time against `dev`. Review the proposed base image and run `npm run docker:build` before merging a Docker update. Only npm and GitHub Actions patch updates qualify for automatic merge. The Docker rule takes effect after the normal promotion to `main`.
+
 ## Protected Branches
 
 Both `main` and `dev` are protected by GitHub branch protection and the repository ruleset named `Protect production and development branches`.
