@@ -58,8 +58,8 @@
   },
   "homepage": "https://github.com/Iron-Mark/Hackathon-HireProof#readme",
   "dependencies": {
-    "@ai-sdk/gateway": "^4.0.162",
-    "@ai-sdk/openai": "^4.0.129",
+    "@ai-sdk/gateway": "^4.0.163",
+    "@ai-sdk/openai": "^4.0.130",
     "@chat-adapter/discord": "4.41.1",
     "@chat-adapter/slack": "4.41.1",
     "@chat-adapter/state-redis": "4.41.1",
