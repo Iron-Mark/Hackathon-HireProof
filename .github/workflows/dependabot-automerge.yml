@@ -1,6 +1,11 @@
 name: Dependabot patch policy
 
 on:
+  workflow_run:
+    workflows: [Cursor Integration]
+    types: [completed]
+  repository_dispatch:
+    types: [devhub-verify-dependency-merge]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
@@ -8,12 +13,71 @@ permissions: {}
 
 concurrency:
   group: dependabot-auto-merge-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  verify-merge:
+    if: >-
+      github.repository == 'Iron-Mark/Hackathon-HireProof' &&
+      github.event.repository.private == false &&
+      (github.event_name == 'repository_dispatch' ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    steps:
+      # No checkout or PR artifacts in this privileged job.
+      - name: Request missing post-merge CI
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_SHA: ${{ github.event.client_payload.expected_sha }}
+        run: |
+          import json, os, subprocess, time
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          def api(path):
+              return json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/{path}"]))
+
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_run":
+              time.sleep(30)
+          commit = api("commits/dev")
+          sha = commit["sha"]
+          if os.environ["GITHUB_EVENT_NAME"] == "repository_dispatch" and os.environ["REQUESTED_SHA"] != sha:
+              raise SystemExit("Requested commit is no longer the dev tip")
+          if not commit["commit"]["verification"]["verified"]:
+              raise SystemExit(0)
+          prs = api(f"commits/{sha}/pulls")
+          matches = [p for p in prs if p["merge_commit_sha"] == sha and p["merged_at"]
+                     and p["base"]["ref"] == "dev" and p["user"]["id"] == 49699333
+                     and p["head"]["ref"].startswith("dependabot/")
+                     and (p["head"]["repo"] or {}).get("full_name") == repo]
+          if len(matches) != 1:
+              raise SystemExit(0)
+          pr = api(f"pulls/{matches[0]['number']}")
+          if (pr.get("merged_by") or {}).get("id") != 41898282:
+              raise SystemExit(0)
+          for event in ("push", "workflow_dispatch"):
+              runs = api(f"actions/workflows/cursor-integration.yml/runs?branch=dev&head_sha={sha}&event={event}")
+              if runs["total_count"]:
+                  print("CI already requested for", sha)
+                  raise SystemExit(0)
+          if api("git/ref/heads/dev")["object"]["sha"] != sha:
+              raise SystemExit("dev moved before dispatch")
+          subprocess.run(["gh", "workflow", "run", "cursor-integration.yml", "--repo", repo,
+                          "--ref", "dev", "-f", f"expected_sha={sha}"], check=True)
+
   auto-merge:
     name: Arm safe auto-merge
     if: >-
+      github.event_name == 'pull_request' &&
       github.actor == 'dependabot[bot]' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.user.id == 49699333 &&

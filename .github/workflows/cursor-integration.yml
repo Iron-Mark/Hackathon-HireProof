@@ -5,18 +5,30 @@ on:
     branches:
       - dev
   pull_request:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Verified Dependabot merge on dev
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: cursor-integration-${{ github.event.pull_request.number || github.ref }}
+  group: cursor-integration-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   lint-build-cursor-tests:
     runs-on: ubuntu-latest
     steps:
+      - name: Verify dispatched revision
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: test "$GITHUB_REF" = refs/heads/dev && test "$GITHUB_SHA" = "$EXPECTED_SHA"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
