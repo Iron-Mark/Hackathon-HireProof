@@ -38,3 +38,9 @@ The workflow needs a `SYNC_BACK_TOKEN` repository secret to be fully automatic. 
 ## Code Scanning
 
 CodeQL runs on pull requests and pushes for `main` and `dev`. Treat open CodeQL findings as release blockers unless they have been explicitly triaged and dismissed with a reason in GitHub code scanning.
+
+## Automatic post-merge checks
+
+After a successful Dependabot PR run of Cursor Integration, the patch policy checks the signed dev tip after 30 seconds. The existing DevHub sweep catches delayed merges and sends a devhub-verify-dependency-merge repository event for the exact public dev revision. The receiver rejects stale requests. There is no scheduled GitHub job for this check. For a same-repository Dependabot PR merged by GitHub Actions, it requests Cursor Integration on dev only when no push or dispatch run already exists for that revision. The dispatch job rejects a changed branch or SHA before checkout. Failed checks require investigation and do not trigger a retry loop.
+
+The dispatcher runs from the default branch without checking out PR code. Only its job has Actions write permission. CI itself has read-only contents access. Both workflow changes must reach main through normal promotion before automatic dispatch is available. Verify the first bot merge by matching the dispatched run SHA to dev and checking lint, security tests and build.
