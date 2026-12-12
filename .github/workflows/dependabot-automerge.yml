@@ -1,7 +1,14 @@
 name: Dependabot patch policy
 
+# Uses `pull_request_target` (without checking out PR code) so Dependabot PRs
+# targeting `dev` can read the repo's `SYNC_BACK_TOKEN` secret. Arming auto-merge
+# with `SYNC_BACK_TOKEN` instead of `GITHUB_TOKEN` ensures the resulting squash
+# merge fires downstream `push` workflows on `dev` (required by DevHub Autopilot
+# before opening `dev` -> `main` promotion PRs).
 on:
-  pull_request:
+  pull_request_target:
+    branches:
+      - dev
     types: [opened, synchronize, reopened, ready_for_review]
 
 permissions: {}
@@ -14,6 +21,7 @@ jobs:
   auto-merge:
     name: Arm safe auto-merge
     if: >-
+      github.repository == 'Iron-Mark/Hackathon-HireProof' &&
       github.actor == 'dependabot[bot]' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.user.id == 49699333 &&
@@ -58,6 +66,12 @@ jobs:
       - name: Enable squash auto-merge
         if: steps.policy.outputs.eligible == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SYNC_BACK_TOKEN || github.token }}
+          HAS_SYNC_BACK_TOKEN: ${{ secrets.SYNC_BACK_TOKEN != '' }}
           PR_URL: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --squash "${PR_URL}"
+        run: |
+          set -euo pipefail
+          gh pr merge --auto --squash "${PR_URL}"
+          if [[ "${HAS_SYNC_BACK_TOKEN}" != "true" ]]; then
+            echo "::warning::SYNC_BACK_TOKEN is not set; auto-merge was armed with GITHUB_TOKEN, which suppresses downstream push CI on dev."
+          fi
