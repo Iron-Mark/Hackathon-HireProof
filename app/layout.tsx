@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next'
+import Script from 'next/script'
 import './globals.css'
 import { ThemeProvider } from '@/components/system/theme-provider'
 import { ToastProvider } from '@/components/system/toast'
@@ -122,6 +123,15 @@ export default function RootLayout({
             </main>
             <SiteFooter />
             <Analytics />
+            {process.env.VERCEL_ENV === 'production' && (
+              <Script
+                defer
+                src="https://analytics.marksiazon.dev/script.js"
+                data-website-id="965f4fa6-6dd6-4c27-906c-a160fa60564c"
+                data-domains="hireproof.tech,www.hireproof.tech"
+                strategy="afterInteractive"
+              />
+            )}
           </ToastProvider>
         </ThemeProvider>
       </body>
