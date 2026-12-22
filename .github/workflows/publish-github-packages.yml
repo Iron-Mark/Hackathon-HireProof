@@ -19,6 +19,10 @@ permissions:
   contents: read
   packages: write
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.inputs.package || 'all' }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     name: Publish package aliases
