@@ -94,7 +94,7 @@
     "@hono/node-server": "^2.0.10",
     "@swc/helpers": "0.5.24",
     "@tootallnate/once": "3.0.1",
-    "axios": "1.21.0",
+    "axios": "^1.23.0",
     "brace-expansion": "5.0.12",
     "chokidar": "5.0.0",
     "cacache": "21.0.0",
