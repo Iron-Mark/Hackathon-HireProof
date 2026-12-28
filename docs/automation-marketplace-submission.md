@@ -49,7 +49,7 @@ Local install options:
 npm install C:\path\to\n8n-nodes-hireproof-1.0.0.tgz
 
 # Option B: install from the source folder while iterating locally.
-npm install C:\Codes Local\Hackathons (Workspace)\v0-to-Agent\integrations\n8n-nodes-hireproof
+npm install 'K:\Hackathon-Codes\Hackathon-HireProof\integrations\n8n-nodes-hireproof'
 ```
 
 Submission steps:
