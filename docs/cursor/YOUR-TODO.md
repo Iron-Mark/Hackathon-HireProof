@@ -24,7 +24,7 @@ PR: [#2](https://github.com/Iron-Mark/Hackathon-HireProof/pull/2) — **merged**
 ## Quick start (secrets)
 
 ```powershell
-cd "C:\Codes Local\Hackathons (Workspace)\HireProof"
+Set-Location -LiteralPath 'K:\Hackathon-Codes\Hackathon-HireProof'
 .\scripts\setup-cursor-secrets.ps1
 ```
 
